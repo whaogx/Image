@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>安然Anran 图片轮播 - 分组选择</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #000;
+      color: #eee;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    /* 全屏轮播主体 */
+    .carousel {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: #000;
+    }
+    .slides {
+      display: flex;
+      height: 100%;
+      transition: transform 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .slide {
+      min-width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #111;
+    }
+    .slide img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+    /* 左右按钮 - 左下角 / 右下角 */
+    .btn {
+      position: absolute;
+      bottom: 58px;
+      background: rgba(0,0,0,0.55);
+      color: #fff;
+      border: none;
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      font-size: 18px;
+      cursor: pointer;
+      z-index: 10;
+      transition: 0.2s;
+    }
+    .btn:hover { background: rgba(0,0,0,0.8); }
+    .prev { left: 14px; }
+    .next { right: 14px; }
+    /* 当前页码信息 */
+    .info {
+      position: absolute;
+      bottom: 58px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0,0,0,0.55);
+      color: #fff;
+      font-size: 13px;
+      padding: 5px 14px;
+      border-radius: 16px;
+      z-index: 10;
+      white-space: nowrap;
+    }
+    /* 底部分组分页 */
+    .group-bar {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 50px;
+      background: linear-gradient(transparent, rgba(0,0,0,0.85));
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 0 8px 10px;
+      z-index: 9;
+      pointer-events: none;
+    }
+    .group-selector {
+      display: flex;
+      gap: 5px;
+      pointer-events: auto;
+      overflow-x: auto;
+      max-width: 100%;
+      padding: 2px 4px;
+      scrollbar-width: none;          /* Firefox */
+      -ms-overflow-style: none;       /* IE */
+    }
+    .group-selector::-webkit-scrollbar {
+      display: none;                  /* Chrome / Safari */
+    }
+    .group-btn {
+      background: rgba(255,255,255,0.15);
+      border: 1px solid rgba(255,255,255,0.25);
+      color: #ddd;
+      min-width: 30px;
+      width: 30px;
+      height: 30px;
+      border-radius: 7px;
+      cursor: pointer;
+      font-size: 0.8rem;
+      font-weight: 500;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .group-btn:hover {
+      background: rgba(255,255,255,0.3);
+    }
+    .group-btn.active {
+      background: #3b82f6;
+      border-color: #3b82f6;
+      color: white;
+      font-weight: 600;
+    }
+
+    /* 手机端进一步优化 */
+    @media (max-width: 480px) {
+      .group-btn {
+        min-width: 28px;
+        width: 28px;
+        height: 28px;
+        font-size: 0.75rem;
+      }
+      .btn {
+        width: 38px;
+        height: 38px;
+        font-size: 16px;
+        bottom: 54px;
+      }
+      .info {
+        bottom: 54px;
+        font-size: 12px;
+        padding: 4px 12px;
+      }
+      .group-bar {
+        height: 46px;
+      }
+    }
+    </style>
+</head>
+<body>
+  <div class="carousel">
+    <div class="slides" id="slides"></div>
+    <button class="btn prev" onclick="change(-1)">❮</button>
+    <button class="btn next" onclick="change(1)">❯</button>
+    <div class="info" id="info">加载中...</div>
+    <div class="group-bar">
+      <div class="group-selector" id="groupSelector"></div>
+    </div>
+  </div>
+
+  <script>
+const allGroups = [
+  [ // 第 1 组
+    "https://github.com/user-attachments/assets/190f046e-227b-4f8b-8248-9de7a2a6bc7d",
+    "https://github.com/user-attachments/assets/7fbf534d-2d73-41b7-8d44-85619087ab8b",
+    "https://github.com/user-attachments/assets/4a25dd64-f1e0-4160-97f7-4db39801ea03",
+    "https://github.com/user-attachments/assets/5c43cc7d-5c6c-47f1-811d-69f307d49d81",
+    "https://github.com/user-attachments/assets/4e2a8ec6-e85a-4ff4-82c8-a952f70b1c54",
+    "https://github.com/user-attachments/assets/bb894c68-27ce-44b6-b6df-c56219b15e52",
+    "https://github.com/user-attachments/assets/fcd66d0f-cc0d-41fc-8f39-9239f109615d",
+    "https://github.com/user-attachments/assets/c92c2586-4071-4863-aec1-fa4adaa28eb0",
+    "https://github.com/user-attachments/assets/fc5dedfc-d284-4455-9746-eeefbc7353fc",
+    "https://github.com/user-attachments/assets/de606457-46dc-4fb3-ae7c-94ccef7000de",
+    "https://github.com/user-attachments/assets/8a31d835-5a22-471e-9c84-89c52d913fa4",
+    "https://github.com/user-attachments/assets/0f3a13a0-3e6f-4128-b79a-5cded8bf13f0",
+    "https://github.com/user-attachments/assets/4e3aecb4-3b03-4192-91e9-c7f53e3ffa13",
+    "https://github.com/user-attachments/assets/0c02226c-a782-41b9-b0c4-ef83f020dcd2",
+    "https://github.com/user-attachments/assets/66a48a24-343b-4090-a29b-3f406356656d",
+    "https://github.com/user-attachments/assets/0d1f9e7b-a057-4b00-974f-05215a1dbb08",
+    "https://github.com/user-attachments/assets/0697106b-0022-4360-b49a-e8dfc1252ced",
+    "https://github.com/user-attachments/assets/6b565353-ae0b-4292-947c-bbd2c20e2a9d",
+    "https://github.com/user-attachments/assets/ae660a4d-a25b-4e65-933e-e3386f58002f",
+    "https://github.com/user-attachments/assets/d439b506-3763-4fa6-9bc9-a34c69863787",
+  ],
+  [ // 第 2 组
+    "https://github.com/user-attachments/assets/33cb230a-6792-4cda-81ea-53670ade402c",
+    "https://github.com/user-attachments/assets/d3724292-af94-4c1c-a238-508520a4afa0",
+    "https://github.com/user-attachments/assets/fb59affe-d0e9-41f0-bcb7-1e20c80c25d0",
+    "https://github.com/user-attachments/assets/6ef75aa2-d89f-412d-bb20-a3e6bd270510",
+    "https://github.com/user-attachments/assets/200595bb-a8fb-4b58-94f8-4d1bcca09348",
+    "https://github.com/user-attachments/assets/b3a5d332-daa4-428f-9df6-c63b0b5d6c43",
+    "https://github.com/user-attachments/assets/2ee681e7-824e-45f8-a9f5-9a7b70a2bd75",
+    "https://github.com/user-attachments/assets/b6c996d8-d780-4e62-9e55-bf5994b34a2c",
+    "https://github.com/user-attachments/assets/1e84358e-2f16-46c6-afc6-045e4a3aed9f",
+    "https://github.com/user-attachments/assets/92f706de-fae6-4c2a-b318-bb582091710c",
+    "https://github.com/user-attachments/assets/ce6169fa-6473-4e54-bb4c-dec307c41680",
+    "https://github.com/user-attachments/assets/3005a010-2843-4921-9560-540a82e85a04",
+    "https://github.com/user-attachments/assets/30093ba2-dda6-4510-ad1d-75d4d8809d52",
+    "https://github.com/user-attachments/assets/9c763eb0-b89d-49cc-a399-9a04bb875042",
+    "https://github.com/user-attachments/assets/ecfd3f38-e63a-4e60-aeb6-ee82b0203f07",
+    "https://github.com/user-attachments/assets/a83ecbca-d54e-4003-9986-67e3ea5a8075",
+    "https://github.com/user-attachments/assets/247e4ca3-50a2-43e0-81de-f78bfb67bd5e",
+    "https://github.com/user-attachments/assets/125cd409-928a-4e8c-988d-78b26dd18a2c",
+    "https://github.com/user-attachments/assets/10101519-a412-408f-a188-de5fe57f65f3",
+    "https://github.com/user-attachments/assets/991e04fc-1a6f-43b1-958b-147ce2d45346",
+  ],
+  [ // 第 3 组
+    "https://github.com/user-attachments/assets/379e3d8a-cb4a-4b52-b455-8634fc51eeb9",
+    "https://github.com/user-attachments/assets/beceebff-0415-46a5-a407-114f0b1ea0b6",
+    "https://github.com/user-attachments/assets/cf9ae4f8-fe1c-4005-bbec-bbd609e5bc9f",
+    "https://github.com/user-attachments/assets/4de7007c-7496-4397-94f1-e3f68180b5bf",
+    "https://github.com/user-attachments/assets/cccd91ce-b3fa-4071-b0b4-22fdf2f6c0ac",
+    "https://github.com/user-attachments/assets/b32368a3-0e07-4bda-aee3-9760ca5b0c32",
+    "https://github.com/user-attachments/assets/f374e706-f3b3-44c8-b858-6058826e7e05",
+    "https://github.com/user-attachments/assets/afebf3de-50d8-48e1-b930-749fde101e7c",
+    "https://github.com/user-attachments/assets/67915ff8-9941-474b-abd8-506db5b146ec",
+    "https://github.com/user-attachments/assets/3cceab0c-1f35-402c-b4fb-c119315d2f4d",
+    "https://github.com/user-attachments/assets/89b0f65e-d791-4beb-9f88-33cca8f907b4",
+    "https://github.com/user-attachments/assets/fb079bde-90dd-4220-ba63-71a3c5e3aff6",
+    "https://github.com/user-attachments/assets/1ff93cc2-2b9c-41fd-9d4a-f7132ab4e4a7",
+    "https://github.com/user-attachments/assets/5bafe586-a8d1-4f02-8ee7-f841c1d56b80",
+    "https://github.com/user-attachments/assets/47d97e35-850b-4711-91fa-5c9eb0de896a",
+    "https://github.com/user-attachments/assets/a54bf282-1ac6-4d3e-abd2-37e84b19dc8d",
+    "https://github.com/user-attachments/assets/0ae6939a-d985-4029-92b9-c7cdc024e9de",
+    "https://github.com/user-attachments/assets/31a1aa38-a8f5-4244-9176-95800da52111",
+    "https://github.com/user-attachments/assets/f8771e46-a7f8-483c-8a6f-cefebc52b731",
+    "https://github.com/user-attachments/assets/ecf1c067-295f-4789-839a-56f1716c4259",
+  ],
+  [ // 第 4 组
+    "https://github.com/user-attachments/assets/53c25a48-0325-48dc-af5b-926e88092311",
+    "https://github.com/user-attachments/assets/ca7afdf2-9f3c-413a-814c-01f804d28809",
+    "https://github.com/user-attachments/assets/fcf747fe-7da0-4671-bd01-35ab096532db",
+    "https://github.com/user-attachments/assets/b72be966-fb66-4e27-a9f5-1edea9c053ae",
+    "https://github.com/user-attachments/assets/19be011e-85ec-4ac7-842e-32457c7432b7",
+    "https://github.com/user-attachments/assets/62051c8b-96f0-476c-8459-12a659ce6067",
+    "https://github.com/user-attachments/assets/39e9283e-dcd6-4742-a9c7-519fcbe8dd15",
+    "https://github.com/user-attachments/assets/96f9fe90-11df-4478-b50a-e1ed1d04f522",
+    "https://github.com/user-attachments/assets/d32cacb3-9489-43bb-9d1c-34854dd088c7",
+    "https://github.com/user-attachments/assets/0054935c-a5a8-40d9-a243-964f61705119",
+    "https://github.com/user-attachments/assets/18117cf0-47fd-4226-ba4b-052c9447284c",
+    "https://github.com/user-attachments/assets/d829dfdf-ca98-46b2-8066-a18f5ebdb501",
+    "https://github.com/user-attachments/assets/ed8fbcc7-feba-4247-b2fc-272b5fc7886d",
+    "https://github.com/user-attachments/assets/dedab448-9dc6-4384-87ea-9fc5f15190e9",
+    "https://github.com/user-attachments/assets/56399b96-dc3b-48ad-a5cf-285047d58f21",
+    "https://github.com/user-attachments/assets/ce6717e0-162e-4d2d-960d-1301a441f210",
+    "https://github.com/user-attachments/assets/e4339b2b-2a07-4434-8b1c-cc99217addde",
+    "https://github.com/user-attachments/assets/a5e513d3-f3ef-42ca-8c2d-6ed9f4d3e1b9",
+    "https://github.com/user-attachments/assets/0418b73e-e712-4e0d-a0e9-c43186ddb112",
+    "https://github.com/user-attachments/assets/d012ade1-9d34-40fd-b66d-7a1cffad5573",
+  ],
+  [ // 第 5 组
+    "https://github.com/user-attachments/assets/a4cd0307-e02a-407e-84fc-7162267a669b",
+    "https://github.com/user-attachments/assets/744f2143-3cae-4d8c-8d12-8aae1571d972",
+    "https://github.com/user-attachments/assets/e9cd089b-e02b-466b-bed7-90a395a58657",
+    "https://github.com/user-attachments/assets/0976d4c6-e1e1-4c64-b3b3-00956ee92e93",
+    "https://github.com/user-attachments/assets/059e901b-12de-4b6a-a6d6-8c4565f3f840",
+    "https://github.com/user-attachments/assets/e2b4f4f6-f83e-4a5e-8450-b1dcf1260d56",
+    "https://github.com/user-attachments/assets/b599e231-cbfb-435b-b1f6-1057472d5c78",
+    "https://github.com/user-attachments/assets/b8c3f6a6-6809-4c4a-b55a-8017c0e9810e",
+    "https://github.com/user-attachments/assets/408d2559-0f8f-434a-9ce5-0a91a030c35e",
+    "https://github.com/user-attachments/assets/1be643ab-3756-4956-82f1-f8c50c7df31c",
+    "https://github.com/user-attachments/assets/f23a5060-17d8-4aae-ac9d-42692c55763e",
+    "https://github.com/user-attachments/assets/173a25e9-326d-4947-a887-7a43ba5c4138",
+    "https://github.com/user-attachments/assets/0fdf54bb-b045-46d2-b72f-26e4110f3e20",
+    "https://github.com/user-attachments/assets/c6d815f3-1caf-4d0c-8496-02949f153ffe",
+    "https://github.com/user-attachments/assets/ee238c85-87e8-498c-a2cb-cc49261c199a",
+    "https://github.com/user-attachments/assets/72c8e993-6bfd-41bb-a831-0ed5b3cd6165",
+    "https://github.com/user-attachments/assets/5f533109-c501-45dd-a0b8-70b8f9c32ebe",
+    "https://github.com/user-attachments/assets/ecf05ff8-5312-4cb1-81fc-d1eb4bdc3a87",
+    "https://github.com/user-attachments/assets/a2e056c6-7168-411a-a0c0-a52ffaabbd9c",
+    "https://github.com/user-attachments/assets/5c930b91-278a-4525-87fe-2d064bd7045a",
+  ],
+  [ // 第 6 组
+    "https://github.com/user-attachments/assets/a42d2531-e0bf-4f40-ab08-868716ca5b82",
+    "https://github.com/user-attachments/assets/2ff122ad-5574-43d9-a9e4-2a8122d800b3",
+    "https://github.com/user-attachments/assets/143c1ac8-a1e2-496d-9c89-03fc741403e8",
+    "https://github.com/user-attachments/assets/42a7a9c9-3ec2-4ce0-898f-edf385cde65f",
+    "https://github.com/user-attachments/assets/bd8d9061-d8f7-41b8-bb1d-8eae70adeefe",
+    "https://github.com/user-attachments/assets/9d846f28-b259-41d4-b3de-b13bc2bb1762",
+    "https://github.com/user-attachments/assets/fdb05e99-bbc6-4fd7-8b48-b716744baad2",
+    "https://github.com/user-attachments/assets/74076182-d29d-4ceb-96f5-2844212b4242",
+    "https://github.com/user-attachments/assets/03b45bb7-838f-420f-805d-5ddd0085fc34",
+    "https://github.com/user-attachments/assets/b39d141f-09d0-4045-ae9f-4dec6349992c",
+    "https://github.com/user-attachments/assets/4e4a6ce9-792d-450b-82b2-e5261ab987ba",
+    "https://github.com/user-attachments/assets/83ab0c8a-99e7-45b8-8ca6-1adba06fedb8",
+    "https://github.com/user-attachments/assets/a1a07daa-80e6-4e8b-9372-d633593360d8",
+    "https://github.com/user-attachments/assets/ff7d8d8c-0eed-49d8-9869-f4575fac3039",
+    "https://github.com/user-attachments/assets/1a1c10a6-22b2-473a-9752-890de8e021cb",
+    "https://github.com/user-attachments/assets/9c5293ac-65cc-4b10-871f-5568af5a71c1",
+    "https://github.com/user-attachments/assets/375aab6b-32ef-4a27-b258-4c40771b50c8",
+    "https://github.com/user-attachments/assets/cd848ba1-8de5-45b2-83da-097e568e7401",
+    "https://github.com/user-attachments/assets/3c0dbea4-0bad-471a-a46f-f3bed2959bbe",
+    "https://github.com/user-attachments/assets/678e1782-6f3f-4fa7-b7e9-3ddd03cbdc7a",
+  ],
+  [ // 第 7 组
+    "https://github.com/user-attachments/assets/ab3338bb-1987-458a-ac0a-99e1d8a0e0e3",
+    "https://github.com/user-attachments/assets/e6ab6d20-7183-4381-b076-9d58f0e1924a",
+    "https://github.com/user-attachments/assets/453b8abb-e6d6-4db0-b193-364768efe549",
+    "https://github.com/user-attachments/assets/f6cd6c15-ee78-4e66-b171-0369be8282e3",
+    "https://github.com/user-attachments/assets/3bbf0364-155f-4300-9656-4108e2fb9065",
+    "https://github.com/user-attachments/assets/b34c7bb3-f675-494f-a9cd-a4aa6a41ea88",
+    "https://github.com/user-attachments/assets/d5297301-1411-469a-badc-fbfaff22fb45",
+    "https://github.com/user-attachments/assets/9254345f-7145-4652-a0b9-3fb9341971a2",
+    "https://github.com/user-attachments/assets/7c941d43-f0c9-4252-b0c1-6a0cb10b83f7",
+    "https://github.com/user-attachments/assets/63daa5a3-bd7c-4666-8887-9a2ffe1b8b49",
+    "https://github.com/user-attachments/assets/78e11f02-b9c0-4411-92ee-72ed781d919c",
+    "https://github.com/user-attachments/assets/bf66ea09-601c-4bc4-9ced-7e678c60a895",
+    "https://github.com/user-attachments/assets/cfbf619a-c446-4590-a727-e701818b2765",
+    "https://github.com/user-attachments/assets/049706b9-070f-4dcb-b4d7-a3d30a5c47ea",
+    "https://github.com/user-attachments/assets/e05b31a8-3b01-44d2-af56-9e5665d5431a",
+    "https://github.com/user-attachments/assets/55035112-565c-44c5-bc3e-5c1e5a4a3f8d",
+    "https://github.com/user-attachments/assets/f9bd8309-dd57-4749-9731-119f7a7733ff",
+    "https://github.com/user-attachments/assets/74274678-b70b-4d7f-a7b6-c4ffb175dca0",
+    "https://github.com/user-attachments/assets/533d8007-6be5-405a-ab04-e5d5551adbb5",
+    "https://github.com/user-attachments/assets/b8dc5fd7-0326-4d0c-b77a-b870649ae22e",
+  ],
+  [ // 第 8 组
+    "https://github.com/user-attachments/assets/432a1904-ce04-409b-8604-fcb696e59d98",
+    "https://github.com/user-attachments/assets/b950d2a5-8e35-4e26-9166-1e3469bcde56",
+    "https://github.com/user-attachments/assets/1e05b825-ad8f-4e6b-b0e9-9c805ccf471e",
+    "https://github.com/user-attachments/assets/ea13811a-cc81-45de-ad41-9647e91da277",
+    "https://github.com/user-attachments/assets/e0eabf66-4e28-43df-ba12-d4cde805883f",
+    "https://github.com/user-attachments/assets/0963e155-26da-42cd-9f39-71eaca58ef0b",
+    "https://github.com/user-attachments/assets/9f7aa73f-8d48-42c8-bd4a-d35218aa97ea",
+    "https://github.com/user-attachments/assets/9a3dda26-736c-42a7-a5ed-72c2d53ab5b9",
+    "https://github.com/user-attachments/assets/8d97ff0a-53ba-4c96-a942-41d4d283a379",
+    "https://github.com/user-attachments/assets/e14ef7e1-f4ac-4749-8ea4-b3b58ed22e86",
+    "https://github.com/user-attachments/assets/98ac407e-fb9c-4616-aaef-53cd4554cf59",
+    "https://github.com/user-attachments/assets/cd0f603f-308e-4f4c-81ae-ec9e9cee173e",
+    "https://github.com/user-attachments/assets/b39d8cdc-a589-45e1-b9a4-1d1b64de9c09",
+    "https://github.com/user-attachments/assets/2f6dd983-51a6-4a9e-9f55-63b505a85e68",
+    "https://github.com/user-attachments/assets/0f93578a-900a-4692-96e2-bba68442554d",
+    "https://github.com/user-attachments/assets/500b3634-00b6-4818-8542-5909b93aa113",
+    "https://github.com/user-attachments/assets/bf5a5e14-4f11-413e-88bf-a0306fd5ba5c",
+    "https://github.com/user-attachments/assets/7df909a1-418a-417f-ade6-0ead02cd2275",
+    "https://github.com/user-attachments/assets/812e812a-75d6-41b0-8ab5-0d8da04218f7",
+    "https://github.com/user-attachments/assets/a2d4d5ad-0b00-424d-8ebf-9ccfcb51f4d3",
+  ],
+  [ // 第 9 组
+    "https://github.com/user-attachments/assets/ea303c1d-64e9-4042-9e51-64e87c99245e",
+    "https://github.com/user-attachments/assets/d3070df4-6aaf-4a0b-b150-8754c4b3aa56",
+    "https://github.com/user-attachments/assets/7df19df2-dfe4-4a0c-b1d2-889101505e30",
+    "https://github.com/user-attachments/assets/497026bf-aa28-4dc1-b9e1-a527ef523062",
+    "https://github.com/user-attachments/assets/831b18f7-ad6e-42ad-96ef-a7ddef067679",
+    "https://github.com/user-attachments/assets/9247ce7f-0ade-4ca3-9419-1ff9bf481d9c",
+    "https://github.com/user-attachments/assets/143e7d65-95c1-4b68-bf15-d78c789f96e9",
+    "https://github.com/user-attachments/assets/66ab01c8-5bc0-477a-b3f3-c743091bc49a",
+    "https://github.com/user-attachments/assets/502a864d-53ad-4ffa-a949-cf6f4c32425c",
+    "https://github.com/user-attachments/assets/3294559b-e608-41dc-9c5e-95438a556c60",
+    "https://github.com/user-attachments/assets/524fb06e-5af8-404e-9050-67d868c720ef",
+    "https://github.com/user-attachments/assets/9e8450b5-cd21-49f9-905d-a46f1899adaa",
+    "https://github.com/user-attachments/assets/c896f6e8-46bd-40d5-bdb5-0934e0f396d8",
+    "https://github.com/user-attachments/assets/501c7f3f-c2e8-427c-8dad-38550997301c",
+    "https://github.com/user-attachments/assets/b3ecb58d-0897-4578-9816-2fc0d205b311",
+    "https://github.com/user-attachments/assets/81547846-1ecc-4bdc-867f-d12d54bae757",
+    "https://github.com/user-attachments/assets/655327b4-7d4d-43e7-b772-22259456a7ad",
+    "https://github.com/user-attachments/assets/fa35d327-b51e-40e6-9979-0ec772b4c1a1",
+    "https://github.com/user-attachments/assets/1bf9e6fe-51e8-4afb-af4a-83862a163d68",
+    "https://github.com/user-attachments/assets/7196acee-b232-4671-81d3-434a1b1e1fbb",
+  ],
+  [ // 第 10 组
+    "https://github.com/user-attachments/assets/556a17f9-2b13-41b1-984a-5db539efec51",
+    "https://github.com/user-attachments/assets/a5d0a285-5aad-44d7-814e-b7d4e6659c5d",
+    "https://github.com/user-attachments/assets/b566159f-db64-431b-8601-0d7aa4244761",
+    "https://github.com/user-attachments/assets/60634757-58b1-4095-9109-83a6e255269c",
+    "https://github.com/user-attachments/assets/0fafbd9a-f9f0-4bb9-a597-ee84850ea3fc",
+    "https://github.com/user-attachments/assets/d3a03441-63c9-4ee6-bd3c-1db768726267",
+    "https://github.com/user-attachments/assets/af6c0962-3e7d-4954-8031-af16c0c761a8",
+    "https://github.com/user-attachments/assets/9b2b009e-e462-4db2-ad9e-9a24e6e4c33c",
+    "https://github.com/user-attachments/assets/a739ce82-ccda-48c8-8ccc-420aa289d3dd",
+    "https://github.com/user-attachments/assets/b0ca01ce-a50e-4a1f-a67e-f70ce3588d36",
+    "https://github.com/user-attachments/assets/9e0da24b-f52e-4e3e-b63f-d2a8ec1796d5",
+    "https://github.com/user-attachments/assets/78a95576-82e5-4aa2-8f75-cadc1d6a2904",
+    "https://github.com/user-attachments/assets/8ed87289-ee0f-4f5f-b930-3dff34235868",
+    "https://github.com/user-attachments/assets/5b7c70e8-bb00-426d-8f52-4bfafb6ae262",
+    "https://github.com/user-attachments/assets/fa9c5647-017f-4b93-aecb-c5e39b2a7299",
+    "https://github.com/user-attachments/assets/997802eb-e042-4816-a321-c8ea95e1cf92",
+    "https://github.com/user-attachments/assets/edc36bb9-414b-4062-85b1-f27d9c6a5137",
+    "https://github.com/user-attachments/assets/5df2d89c-7f0b-4eca-bc70-e9346a4eab76",
+    "https://github.com/user-attachments/assets/b281e881-b5ab-45c5-9603-078f8edbcc11",
+    "https://github.com/user-attachments/assets/fc269c96-b4dd-42a8-8073-55805ddaf0d3",
+  ],
+  [ // 第 11 组
+    "https://github.com/user-attachments/assets/c8c0d788-eea0-46c8-951e-692b430fb952",
+    "https://github.com/user-attachments/assets/6cda5871-6950-43bd-b921-f6c47b36fab8",
+    "https://github.com/user-attachments/assets/4c4f5163-f236-4f35-af34-8bd3206d52b3",
+    "https://github.com/user-attachments/assets/9f600c0e-6544-4beb-9b5a-4ed098720fac",
+    "https://github.com/user-attachments/assets/590c1684-2685-4780-b2fe-6c93421e40dd",
+    "https://github.com/user-attachments/assets/3b5d967c-324b-4f8e-8191-483720275b14",
+    "https://github.com/user-attachments/assets/8b84a19e-0437-4c53-b331-71ba3ba1824b",
+    "https://github.com/user-attachments/assets/a1434e8c-3582-434c-be7d-c43720836c12",
+    "https://github.com/user-attachments/assets/0c4fbe89-40df-49ab-bf33-82b2ad9ac413",
+    "https://github.com/user-attachments/assets/6d72162b-9e35-464b-95b1-540951db411b",
+    "https://github.com/user-attachments/assets/07439293-6259-463a-8764-8400c717f30b",
+    "https://github.com/user-attachments/assets/66d732fd-62b0-48d4-9b39-9cbdb3def1cd",
+    "https://github.com/user-attachments/assets/5647db6e-9ebf-4251-81a3-e534919fb44b",
+    "https://github.com/user-attachments/assets/3cf0c41c-5b5d-47e5-83e2-47177f82f23f",
+    "https://github.com/user-attachments/assets/34c0fc12-0956-4824-afee-e144bd65d308",
+    "https://github.com/user-attachments/assets/de9bc215-d26e-4094-8f58-81be89d0d782",
+    "https://github.com/user-attachments/assets/08fb6201-9d85-4b89-91d9-2921cc52e1bf",
+    "https://github.com/user-attachments/assets/2771c844-3cbe-49bf-ac04-cf30d83a3f9f",
+    "https://github.com/user-attachments/assets/6844657a-b8bd-48a7-bf88-3369ce9eab7a",
+    "https://github.com/user-attachments/assets/d8f6535e-5586-4ce4-834d-e1f6c73d29aa",
+  ],
+  [ // 第 12 组
+    "https://github.com/user-attachments/assets/c7398c12-9391-4677-bc97-42bc034ea837",
+    "https://github.com/user-attachments/assets/ddbb8adf-4b16-4dcc-9764-f80d0959aa76",
+    "https://github.com/user-attachments/assets/7dcb296f-8324-4c1d-8b61-9a293b05d94d",
+    "https://github.com/user-attachments/assets/191988b3-40eb-4b27-8dab-f547b17d07f4",
+    "https://github.com/user-attachments/assets/2160a0b3-b1c3-441e-9987-11c3a2385e00",
+    "https://github.com/user-attachments/assets/97f5e131-aa4d-4303-bde9-5bc21a212706",
+    "https://github.com/user-attachments/assets/a83a5281-0091-4453-901f-c716fb3fedbc",
+    "https://github.com/user-attachments/assets/5291905a-8d20-4c59-8f8c-81230c1d99f9",
+    "https://github.com/user-attachments/assets/e22ade48-bc63-4ce0-873a-5cc712424924",
+    "https://github.com/user-attachments/assets/249838e0-6b58-405d-aaaa-53d4701030d2",
+    "https://github.com/user-attachments/assets/677da374-b96a-4286-8c65-092d9995c085",
+    "https://github.com/user-attachments/assets/2ccfce89-e1f0-458f-9893-dacf5bc03a51",
+    "https://github.com/user-attachments/assets/41616013-2ef4-43ba-a348-dcf9a6dc1244",
+    "https://github.com/user-attachments/assets/bac04897-8c7f-40df-84af-3f81ca4084a5",
+    "https://github.com/user-attachments/assets/c2757224-cb0e-43b6-8320-3c25110eb872",
+    "https://github.com/user-attachments/assets/e73c726d-7f0b-40af-8c05-39ae47f76546",
+    "https://github.com/user-attachments/assets/78c74aba-df52-4d6a-b6e9-6f1c84b07889",
+    "https://github.com/user-attachments/assets/b71f82ed-5443-4632-bafa-7840ef80dd0c",
+    "https://github.com/user-attachments/assets/553067af-534c-4cc8-bc22-4084b25b8060",
+    "https://github.com/user-attachments/assets/5e723118-8643-48a6-a704-cf7cca1ccac0",
+  ],
+  [ // 第 13 组
+    "https://github.com/user-attachments/assets/fc62f298-b030-4a34-87db-3eb9f6bede91",
+    "https://github.com/user-attachments/assets/fc15a23b-ac76-49cc-a2d1-1bb48bf4b260",
+    "https://github.com/user-attachments/assets/a197dfe2-3201-4e2a-956a-09b88af16949",
+    "https://github.com/user-attachments/assets/2123d27a-05a1-4340-bc93-6ef1761d12b8",
+    "https://github.com/user-attachments/assets/1ac29061-4a07-4ed2-b15d-ec4d35f40b5e",
+    "https://github.com/user-attachments/assets/37dc42de-6c4e-43c7-9e21-321ac8391f4d",
+    "https://github.com/user-attachments/assets/7a842f53-dce2-4cbb-bd86-53070ef6a841",
+    "https://github.com/user-attachments/assets/af84161a-4070-4a46-87c1-bdfbf22969c5",
+    "https://github.com/user-attachments/assets/6223d5ea-a5d3-487b-86ba-13965902e256",
+    "https://github.com/user-attachments/assets/9d5c69fe-241f-4d01-83d6-3c91adf3af7a",
+    "https://github.com/user-attachments/assets/a35d8212-2092-47fe-b119-bf8c1683761a",
+    "https://github.com/user-attachments/assets/7555f9ee-f24a-4269-979a-ccac3e712dd5",
+    "https://github.com/user-attachments/assets/12162644-3dec-4a9f-8ec6-dbee49a11843",
+    "https://github.com/user-attachments/assets/9ba5bcf9-248f-476b-8924-ba1a6867f9dc",
+    "https://github.com/user-attachments/assets/c00c80f1-65fb-4ee4-9604-a38550659297",
+    "https://github.com/user-attachments/assets/7c79c0ac-cac0-4cec-a3d0-51d3832706c3",
+    "https://github.com/user-attachments/assets/9ee21f06-d913-4e39-8d50-4fe7dda75ff5",
+    "https://github.com/user-attachments/assets/5580f7f4-80b4-4664-b208-8d09b58897bc",
+    "https://github.com/user-attachments/assets/cca90bd9-9b88-405a-9ba9-d3bbbc6cb331",
+    "https://github.com/user-attachments/assets/3e14e953-d448-4005-bf3d-02c644b600fb",
+  ],
+  [ // 第 14 组
+    "https://github.com/user-attachments/assets/433e7f7b-472c-4741-ba03-a8cb8eb122f9",
+    "https://github.com/user-attachments/assets/2ddeec8d-a782-42f2-80b6-5113e3a29011",
+    "https://github.com/user-attachments/assets/d8e5177b-5354-44b5-9675-564868387454",
+    "https://github.com/user-attachments/assets/cae1ce30-8f08-4e56-af4d-d45e2fe80a5c",
+    "https://github.com/user-attachments/assets/b9473fd0-94e0-4a9f-8128-0887bcf36624",
+    "https://github.com/user-attachments/assets/6e559b98-d9f8-458e-857c-d9461c4f2206",
+    "https://github.com/user-attachments/assets/2d332b8b-3152-49b5-ae76-68455712a169",
+    "https://github.com/user-attachments/assets/da23bbcd-e410-4f8c-acb8-7c2e8c1f5a09",
+    "https://github.com/user-attachments/assets/6e4b08b0-5e2a-4738-9a5b-18f4b03349a4",
+    "https://github.com/user-attachments/assets/48724d9a-cf6a-4d4e-ad84-a3ca73f2f757",
+    "https://github.com/user-attachments/assets/d711e46d-aba4-479d-8588-67111b85a983",
+    "https://github.com/user-attachments/assets/823902ff-61cd-4fba-bd56-f99ec9da9868",
+    "https://github.com/user-attachments/assets/550bb6d4-0f77-47e8-a583-74fe7b8cfa45",
+    "https://github.com/user-attachments/assets/5a07113c-c986-49b6-87bc-20122dfeeed0",
+    "https://github.com/user-attachments/assets/5e5c783b-5b4a-416e-9b81-a7894e0417b2",
+    "https://github.com/user-attachments/assets/a980c875-8b6d-4a2e-b478-152ab7fe622d",
+    "https://github.com/user-attachments/assets/608b7586-ce6a-476c-b92e-3253cb0f6750",
+    "https://github.com/user-attachments/assets/bc48493f-ae91-4d33-9d4b-96e5ae1124f3",
+    "https://github.com/user-attachments/assets/8e4478a5-e739-42bf-9aa0-79378f608860",
+    "https://github.com/user-attachments/assets/486db45e-f16e-4302-854c-9b10eee0970d",
+  ],
+  [ // 第 15 组
+    "https://github.com/user-attachments/assets/42681503-2e0b-4058-8bc9-2040cd251d34",
+    "https://github.com/user-attachments/assets/8a01e340-11c4-47d2-bbbe-3f4c4e9f5331",
+    "https://github.com/user-attachments/assets/eabcadec-b3c8-4d91-b706-e0ab3f971cdd",
+    "https://github.com/user-attachments/assets/f3232816-9f89-4b65-9b23-e553c5d252a0",
+    "https://github.com/user-attachments/assets/ef241170-a072-4add-8435-94766d02dba1",
+    "https://github.com/user-attachments/assets/b2160416-32ab-4b9b-94ac-0435c05a6f07",
+    "https://github.com/user-attachments/assets/ea5616b7-4ac7-4673-aaf8-2654e2771afe",
+    "https://github.com/user-attachments/assets/76560b15-161b-4a43-a258-091d1406506f",
+    "https://github.com/user-attachments/assets/ac2cab53-f9f1-4311-962b-c50867c8e8d4",
+    "https://github.com/user-attachments/assets/f4b5b339-82fd-4c04-a2bb-769f82682c7f",
+    "https://github.com/user-attachments/assets/ec368600-a48d-4fd9-96de-0b54ee19aa1a",
+    "https://github.com/user-attachments/assets/bd80ab84-76db-4488-9ad0-7e465ef9aaee",
+    "https://github.com/user-attachments/assets/3ad1c518-cef2-444e-957c-4182fb29a54a",
+    "https://github.com/user-attachments/assets/5780a4c7-f9a9-4824-a6fd-55fc78c559d5",
+    "https://github.com/user-attachments/assets/93593a92-0557-4b28-8aa5-f6acdcd64f61",
+    "https://github.com/user-attachments/assets/7ef52f81-64c5-44c8-9943-2613a96d16f2",
+    "https://github.com/user-attachments/assets/61310421-121a-46a2-a2f0-71b060b8e21e",
+    "https://github.com/user-attachments/assets/6c5ba265-49f0-4355-b163-602af11f099d",
+    "https://github.com/user-attachments/assets/2ddd4d9f-c3c0-4b37-9e05-6ab0f10398e6",
+    "https://github.com/user-attachments/assets/26ae70b9-f3b1-4cce-8dfa-3b3351c4b6fd",
+  ],
+  [ // 第 16 组
+    "https://github.com/user-attachments/assets/69e58e03-2429-4ccf-9477-e7401c66ffda",
+    "https://github.com/user-attachments/assets/661bf872-606c-43e4-a343-32be69eff95e",
+    "https://github.com/user-attachments/assets/3d33d608-e55d-4690-9b38-11fafacfab4c",
+    "https://github.com/user-attachments/assets/d080f882-68d0-4c2d-9593-032b1e280517",
+    "https://github.com/user-attachments/assets/07919b37-0bcd-4423-a781-cc32d1a9b95e",
+    "https://github.com/user-attachments/assets/15db3584-7f40-4f0b-a98b-9f8505b6c22c",
+    "https://github.com/user-attachments/assets/a83d1363-1252-43c5-b744-7c6031a4c8fd",
+    "https://github.com/user-attachments/assets/e32f1578-f58f-4a25-af93-3b306c4581bd",
+    "https://github.com/user-attachments/assets/0cc838aa-c8af-403e-a1af-aa5c0a83256f",
+    "https://github.com/user-attachments/assets/43169c64-d91a-4e07-8e80-04b09a503a34",
+    "https://github.com/user-attachments/assets/d7ff3b0b-167b-4432-b59c-df20dea88ca9",
+    "https://github.com/user-attachments/assets/8be72304-1a3d-48a2-9ad1-5e4d2886a738",
+    "https://github.com/user-attachments/assets/ecfadfe9-3e02-4180-9fd1-48bfbc274046",
+    "https://github.com/user-attachments/assets/b912acda-10e6-4266-9bb6-e9f9820a4968",
+    "https://github.com/user-attachments/assets/f57a2efa-5727-4610-ac8f-0ba60cc74926",
+    "https://github.com/user-attachments/assets/c8c56538-b098-4705-a67d-0e07ad2c112d",
+    "https://github.com/user-attachments/assets/c2d4b862-7dc2-4f5f-8d5b-7f26f163a4c2",
+    "https://github.com/user-attachments/assets/4ead3e3e-1df8-41d7-8d90-81a68264013f",
+    "https://github.com/user-attachments/assets/30232499-1be9-4729-bddc-d174264b6ec4",
+    "https://github.com/user-attachments/assets/82f4cd67-ec0e-411e-9840-1875b26b69b9",
+  ],
+  [ // 第 17 组
+    "https://github.com/user-attachments/assets/d5815592-2b05-4ecf-9941-ace2fe9ad4ba",
+    "https://github.com/user-attachments/assets/cedd7918-ef8e-486f-b7a6-e6942c842f28",
+    "https://github.com/user-attachments/assets/ac1906cb-e2b1-402d-b2a5-b49021f99af2",
+    "https://github.com/user-attachments/assets/9af70cc5-c1d6-4c81-b78f-749db159c407",
+    "https://github.com/user-attachments/assets/ad2f5a77-58e1-4183-a4cd-63433bfc9ad1",
+    "https://github.com/user-attachments/assets/c846224c-18d6-4b13-b9f9-5358995dd81a",
+    "https://github.com/user-attachments/assets/49503397-de24-43ee-bf02-9d653cf218a4",
+    "https://github.com/user-attachments/assets/3f4b3f05-6d5b-4635-8512-ef8a39a3acdb",
+    "https://github.com/user-attachments/assets/b72bd281-a4bd-4d1c-9e0f-10ba3f5574ef",
+    "https://github.com/user-attachments/assets/1ad4e61d-4c17-464e-b000-745f88fd0e5f",
+    "https://github.com/user-attachments/assets/8a14dd9f-c9ed-4def-b4f0-c783e2442048",
+    "https://github.com/user-attachments/assets/66b4ed36-3c77-43f6-a57b-4d14d6902a79",
+    "https://github.com/user-attachments/assets/81ca462c-d68a-4245-942c-28bf734ce295",
+    "https://github.com/user-attachments/assets/f67ae318-5838-4638-b903-9d06ce8b1e29",
+    "https://github.com/user-attachments/assets/03238a25-88a3-406d-9674-0943f6393951",
+    "https://github.com/user-attachments/assets/77f1eb35-367c-4564-b790-d422bb9ea823",
+    "https://github.com/user-attachments/assets/7e475e2f-64cc-4ad3-97e2-54c2b4532398",
+    "https://github.com/user-attachments/assets/77136fbf-76d8-4449-b461-443ecf3470f3",
+    "https://github.com/user-attachments/assets/2799a832-d6b8-44f2-bdb5-f713256a9de6",
+    "https://github.com/user-attachments/assets/706bf7cf-7ac9-4203-88b0-71208ebcb5c7",
+  ],
+  [ // 第 18 组
+    "https://github.com/user-attachments/assets/55074791-ed41-4483-9888-de9e0f60cef6",
+    "https://github.com/user-attachments/assets/38b65039-5d72-484e-a03d-3c16f2794508",
+    "https://github.com/user-attachments/assets/6e6fbb04-a83a-4ba2-8df1-9414b03814f8",
+    "https://github.com/user-attachments/assets/fa2c3751-39e8-432d-9cb4-a407a8d02a82",
+    "https://github.com/user-attachments/assets/be525024-9e1b-4740-b483-de2ca35bfd2d",
+    "https://github.com/user-attachments/assets/48c7e877-c2e6-4339-97b2-7111b80a9683",
+    "https://github.com/user-attachments/assets/1e3debeb-eaee-406b-8718-a7f3019e4f5b",
+    "https://github.com/user-attachments/assets/45647731-1a81-4ac1-af0b-35eb1441fcec",
+    "https://github.com/user-attachments/assets/f3a287dc-a766-41df-a173-d56d22cb9e4f",
+    "https://github.com/user-attachments/assets/119a87de-9494-425b-acb4-4f488ec1787a",
+    "https://github.com/user-attachments/assets/a85f790b-e9c1-4d0c-ad28-c4f0caace346",
+    "https://github.com/user-attachments/assets/576db5dc-a797-46d5-9577-ad6ad871a457",
+    "https://github.com/user-attachments/assets/a90fd9c7-5841-4d06-bd2a-350e18f3c8e6",
+    "https://github.com/user-attachments/assets/e34d5f58-bebb-41f9-a0e4-e841e2f2ad41",
+    "https://github.com/user-attachments/assets/1813c05c-3fda-4201-b193-cc6392ebd19c",
+    "https://github.com/user-attachments/assets/25e1c830-de21-4e8f-92a0-5841773745ed",
+    "https://github.com/user-attachments/assets/58c7216c-79cf-47ce-9504-84e17b5d4462",
+    "https://github.com/user-attachments/assets/680693b7-cd30-486d-b1f6-3d5a3526c3d6",
+    "https://github.com/user-attachments/assets/0484cecf-6c30-462a-add4-211a4c6ff513",
+    "https://github.com/user-attachments/assets/808c0e17-2dc7-4e46-a4b9-9b7a35b0b6c7",
+  ],
+  [ // 第 19 组
+    "https://github.com/user-attachments/assets/1cc03f67-1ce8-4690-ac2f-ab3038cbdf0b",
+    "https://github.com/user-attachments/assets/dae1a710-1695-48db-a9a5-5e757202b4e1",
+    "https://github.com/user-attachments/assets/f8f3558e-b65f-4a64-adb1-b4bb97b6a198",
+    "https://github.com/user-attachments/assets/abc7b429-4a99-4fd3-8798-ef27e3482534",
+    "https://github.com/user-attachments/assets/bcd0cba5-bc39-4ee4-bfb3-e7d30f76c2f7",
+    "https://github.com/user-attachments/assets/a0bb66e8-1a60-47bd-ab68-e3c25a3c3a43",
+    "https://github.com/user-attachments/assets/b06c0b9b-7917-4633-b9e3-0622f5cd7abf",
+    "https://github.com/user-attachments/assets/404ef3e1-7e0a-43f3-9248-b5595b8d7218",
+    "https://github.com/user-attachments/assets/74326cf4-1fcb-448b-a37d-e8bb0c05d1f0",
+    "https://github.com/user-attachments/assets/77aae822-e4d8-444b-a346-50121b3165c6",
+    "https://github.com/user-attachments/assets/48210c34-5c41-4f0f-8ce5-25d9c49960a5",
+    "https://github.com/user-attachments/assets/c94c27b8-f0cd-46de-9465-8fe46652eeab",
+    "https://github.com/user-attachments/assets/9669b80c-99fa-4fa7-997b-693e9d935e67",
+    "https://github.com/user-attachments/assets/498675ca-132c-4dbb-b794-1b0875ca0e8d",
+    "https://github.com/user-attachments/assets/4f6aea8e-c9f4-4f85-8057-2a460c7a9453",
+    "https://github.com/user-attachments/assets/6bb3d7b1-f1d3-4b23-bb45-1b4f21bf3fc5",
+    "https://github.com/user-attachments/assets/d692c7a5-9e0c-48d6-95f9-71d3a65c821e",
+    "https://github.com/user-attachments/assets/5046057e-e51c-453f-9454-8a1c072a318e",
+    "https://github.com/user-attachments/assets/80234b2c-15be-41ec-b849-4f0dc9b1d1e7",
+    "https://github.com/user-attachments/assets/99b9704a-f3e5-4662-9c29-6f408a191b0e",
+  ],
+  [ // 第 20 组
+    "https://github.com/user-attachments/assets/a968a0c7-0e9f-4bcc-9f23-a50dd41fdd5c",
+    "https://github.com/user-attachments/assets/ea956dc9-02b5-42e3-b60f-7557a94eba3c",
+    "https://github.com/user-attachments/assets/fb761b1d-6642-46d9-82f6-0cf5ed0380cf",
+    "https://github.com/user-attachments/assets/ab8ace7b-e3bf-45c8-8ae9-5f38d619b9a1",
+    "https://github.com/user-attachments/assets/51f3eba0-e66a-4c9b-bc9a-301368460efb",
+    "https://github.com/user-attachments/assets/62ee5888-d9da-4079-985e-377b0552fb7c",
+    "https://github.com/user-attachments/assets/b555fe1f-82d9-41fb-89bc-e5890e479342",
+    "https://github.com/user-attachments/assets/4aa77e2e-b1cb-496c-91cd-ef4908a48d93",
+    "https://github.com/user-attachments/assets/1af9ae6e-9d76-4321-bab5-f665d47ff16b",
+    "https://github.com/user-attachments/assets/8a260aa0-c48c-4446-bab5-b530471c82de",
+    "https://github.com/user-attachments/assets/a5202e28-fbee-41dd-85fe-fb6e7e6caab1",
+    "https://github.com/user-attachments/assets/d2bf21ce-7770-4d91-b084-9b11e6e680cc",
+    "https://github.com/user-attachments/assets/e775ef17-92b7-4c74-b0d3-c64cf7b821cb",
+    "https://github.com/user-attachments/assets/9f37ffbb-7bf2-410e-b7f2-1cc04291a0fa",
+    "https://github.com/user-attachments/assets/15d264e5-895e-4e65-8d3d-547a6a85dd50",
+    "https://github.com/user-attachments/assets/645168ad-8992-4f94-9b4d-f5f4dd04ec28",
+    "https://github.com/user-attachments/assets/19e410c1-76fa-4278-b67b-91f4968e3b47",
+    "https://github.com/user-attachments/assets/6d3658e2-9280-4daf-90ce-3c1d2cdf3369",
+    "https://github.com/user-attachments/assets/8acd7fa0-3a68-412f-bffc-45862fe5c81b",
+    "https://github.com/user-attachments/assets/5c62b350-5773-4383-9426-94ac7254d0c3",
+  ],
+  [ // 第 21 组
+    "https://github.com/user-attachments/assets/8fffd46e-41b4-4955-9ec5-8740af5599ea",
+    "https://github.com/user-attachments/assets/97f5c512-224d-4daa-95e7-211a27f78760",
+    "https://github.com/user-attachments/assets/98ddffb7-b357-4346-ba8d-ee9c307d0870",
+    "https://github.com/user-attachments/assets/7a32a488-ae91-4826-876d-45e052514731",
+    "https://github.com/user-attachments/assets/1287e9d6-3165-4d32-8359-b1481a4f2990",
+    "https://github.com/user-attachments/assets/3b39869b-4d69-4579-a9a0-2a0c31e0b998",
+    "https://github.com/user-attachments/assets/f98f36b5-8905-461c-80ae-8e24a55fc5df",
+    "https://github.com/user-attachments/assets/49b93b83-8c33-473a-92a0-bb01b146e6a8",
+    "https://github.com/user-attachments/assets/0029cbfe-a077-4262-9e81-357981f0eed0",
+    "https://github.com/user-attachments/assets/7661fe84-c1fc-496a-952b-85232309aacf",
+    "https://github.com/user-attachments/assets/70c102e9-53d9-4ab8-882c-11f95d6d2495",
+    "https://github.com/user-attachments/assets/552fe1c6-196b-4ffc-90d0-58200601eb1b",
+    "https://github.com/user-attachments/assets/b2d06198-936f-454f-b808-11d7f875299f",
+    "https://github.com/user-attachments/assets/13fc8ebf-cb53-4da1-bb45-420ccebfe10b",
+    "https://github.com/user-attachments/assets/e5d20bd0-54b5-44d7-98da-aef207906d67",
+    "https://github.com/user-attachments/assets/69d68614-f00d-4648-9b89-4091f4080c95",
+    "https://github.com/user-attachments/assets/5d465ffa-33bb-40a7-a12d-fb7fe034d15c",
+    "https://github.com/user-attachments/assets/5831f387-8633-49aa-8e88-4e9828626855",
+    "https://github.com/user-attachments/assets/ae75f333-5c85-46cd-be70-7ba2e9d7ae6b",
+    "https://github.com/user-attachments/assets/24b3c3eb-6008-4f2e-86e0-491cc5856fc7",
+  ],
+  [ // 第 22 组
+    "https://github.com/user-attachments/assets/830a2fcd-d8b5-46b0-88b7-0b88e9b2a33a",
+    "https://github.com/user-attachments/assets/c507bd7d-6592-4595-8d6a-ee57a9ac6714",
+    "https://github.com/user-attachments/assets/d30814f1-7e38-4f44-b927-19cb80f70266",
+    "https://github.com/user-attachments/assets/8413bb59-0916-4c5d-a752-f1b37dd1349f",
+    "https://github.com/user-attachments/assets/5587e14f-c183-4b9c-81fb-e36a88fbb1dc",
+    "https://github.com/user-attachments/assets/857a691f-789b-43d3-94d2-f92fd9df391a",
+    "https://github.com/user-attachments/assets/3a3536d3-65e0-4885-bbf1-921fa6c673dd",
+    "https://github.com/user-attachments/assets/c466dab9-ec74-410c-b91c-587e6cdab75a",
+    "https://github.com/user-attachments/assets/b199be2e-3905-4a86-ab46-6c5b4069b15a",
+    "https://github.com/user-attachments/assets/cf548fb1-ccc8-402b-a422-5cfc3e67025f",
+    "https://github.com/user-attachments/assets/9a9ef4e7-60ab-4826-9d1b-fc01af12ca4e",
+    "https://github.com/user-attachments/assets/c288695c-2686-491e-b9b1-73efed0a3cf7",
+    "https://github.com/user-attachments/assets/cc980654-dfdb-4ec7-983e-4da9f479058c",
+    "https://github.com/user-attachments/assets/75974fe7-76a2-4196-a7bb-61cdcbb500c4",
+    "https://github.com/user-attachments/assets/98b53bf2-31a6-4206-8ed2-9bbdca708e8d",
+    "https://github.com/user-attachments/assets/aec3de5c-19ee-4c9a-a080-26459141f82c",
+    "https://github.com/user-attachments/assets/bb43308a-111e-4488-97d8-3fc2a13a1c96",
+    "https://github.com/user-attachments/assets/f21bf51b-04c4-4974-aa21-446b26448225",
+    "https://github.com/user-attachments/assets/085031a7-3de6-4b15-bf08-b575f1a3be42",
+    "https://github.com/user-attachments/assets/37eb764d-3fab-4640-985e-6a8ac33412db",
+  ],
+  [ // 第 23 组
+    "https://github.com/user-attachments/assets/a4001f85-291f-49a8-88e2-7a0d0c88758c",
+    "https://github.com/user-attachments/assets/50b7cbf7-1623-4117-97b1-94c08767e55a",
+    "https://github.com/user-attachments/assets/aa889318-c646-4536-bbaf-8adcf36630d5",
+    "https://github.com/user-attachments/assets/3dd05819-51aa-4640-8dee-d95c17a3b47d",
+    "https://github.com/user-attachments/assets/24b757cc-06ac-44bb-988a-b390197241d2",
+    "https://github.com/user-attachments/assets/46ebb5b6-d66d-41d4-865b-c3ffd02a14cb",
+    "https://github.com/user-attachments/assets/6823f37a-3b39-44fc-b43d-33eb3d5d9e9f",
+    "https://github.com/user-attachments/assets/e2c68d64-1ed1-44a5-a0b3-dd697c343dab",
+    "https://github.com/user-attachments/assets/9c2ef05f-efca-45cf-9f0d-cb93e65051dd",
+    "https://github.com/user-attachments/assets/bf3de27a-d32b-4632-bdf0-a376bd457f4b",
+    "https://github.com/user-attachments/assets/1c1e8fe2-a67c-4cbd-8bda-46160c8cece3",
+    "https://github.com/user-attachments/assets/d9b4fe00-115a-40bc-9bd8-f23441ad3f65",
+    "https://github.com/user-attachments/assets/25896a60-debb-494d-aeb4-28b912b0d3fa",
+    "https://github.com/user-attachments/assets/4f058b2c-ba70-4c27-a6e4-6d451fbd5153",
+    "https://github.com/user-attachments/assets/789b4092-ba64-4e83-9ede-9957d0f1c970",
+    "https://github.com/user-attachments/assets/1d049f27-238a-4816-adbc-b2adf8e171fc",
+    "https://github.com/user-attachments/assets/15c20f84-79ca-4d8d-9056-0eef7b92e817",
+    "https://github.com/user-attachments/assets/8ab33de1-3178-456a-911e-f185e709362c",
+    "https://github.com/user-attachments/assets/6d486dd0-206d-43cd-a283-d8d1a5ec8960",
+    "https://github.com/user-attachments/assets/e949a206-b778-4bd5-a31b-f25daab109e7",
+  ],
+  [ // 第 24 组
+    "https://github.com/user-attachments/assets/c05cf973-c1aa-47d7-8f5f-1c98799b069b",
+    "https://github.com/user-attachments/assets/36b387fe-0785-4dc6-9f8e-a1d0270f7afe",
+    "https://github.com/user-attachments/assets/1f47b3c6-d6f4-4de3-8b7f-cbda19883e1b",
+    "https://github.com/user-attachments/assets/7d6eeb8b-c2df-4471-bf6f-980da8ff66ad",
+    "https://github.com/user-attachments/assets/26093d5f-3931-4eb2-acd2-cbe5c5abaf31",
+    "https://github.com/user-attachments/assets/8c4485c5-5807-4795-bf4d-6e1371e35ae9",
+    "https://github.com/user-attachments/assets/e768e01d-143a-4be2-abdc-0b4d1aeaf601",
+    "https://github.com/user-attachments/assets/d297049f-4f86-44df-ba23-417283f5551a",
+    "https://github.com/user-attachments/assets/e48515b5-ff10-4699-895c-929e560cbeaf",
+    "https://github.com/user-attachments/assets/b60d14dd-762d-4f8f-a192-ac1901e656e2",
+    "https://github.com/user-attachments/assets/081ed0a9-b640-4cd1-af2d-ff2bc26cc4b7",
+    "https://github.com/user-attachments/assets/9af909b6-03b2-477b-b8d3-6271b78e8b8a",
+    "https://github.com/user-attachments/assets/244dff0f-85ce-4950-a1a3-fe7f62f3ae22",
+    "https://github.com/user-attachments/assets/1c957f7e-09a5-4aac-9870-666aa585c8a3",
+    "https://github.com/user-attachments/assets/7046fef4-7c0a-4efc-bed5-5116dd7d0af4",
+    "https://github.com/user-attachments/assets/4a04dd0d-2e96-417c-83d7-fae40c9db55f",
+    "https://github.com/user-attachments/assets/82507ec8-bf3c-4c2f-86c9-5bff10de8222",
+    "https://github.com/user-attachments/assets/e7e6ab8c-f781-471f-8017-a3a15addaf2f",
+    "https://github.com/user-attachments/assets/3ae0290c-2c96-429e-bdd0-df8fe0d4ff28",
+    "https://github.com/user-attachments/assets/52bbb5b2-bbd8-48cc-8d75-49673da47409",
+  ],
+  [ // 第 25 组
+    "https://github.com/user-attachments/assets/cb686442-cbfc-4090-9989-04aeecfdd074",
+    "https://github.com/user-attachments/assets/30ac604e-65aa-4d38-8465-b066cdf4481c",
+    "https://github.com/user-attachments/assets/b18b2b43-a4c0-4e9b-af91-5c3fa9fa01da",
+    "https://github.com/user-attachments/assets/554edb0e-7482-46c8-b4da-24ca31b7b20d",
+    "https://github.com/user-attachments/assets/a844245a-574e-4a24-a58f-45763c60aa63",
+    "https://github.com/user-attachments/assets/f029543a-d7a3-4ed0-87bc-5e714284be1b",
+    "https://github.com/user-attachments/assets/17acfe7e-2cb6-4d35-ad5f-25b110443510",
+    "https://github.com/user-attachments/assets/c3c5072b-9075-47e5-ac31-187f72294ac3",
+    "https://github.com/user-attachments/assets/e39a6841-14c5-4349-b568-a6677441c903",
+    "https://github.com/user-attachments/assets/8a6ba138-be03-4f44-9902-02bf23ce9331",
+    "https://github.com/user-attachments/assets/8db8197b-f36a-4236-8ab9-2286892fdb33",
+    "https://github.com/user-attachments/assets/3d7e31ff-5335-4f1c-bf61-56cd44ee2916",
+    "https://github.com/user-attachments/assets/901500d3-fe7c-4853-a135-04b04d81cb09",
+    "https://github.com/user-attachments/assets/f4ab0b14-85a0-4717-9104-d8815b262f97",
+    "https://github.com/user-attachments/assets/bf475383-86c5-4c8e-8737-8db995b95778",
+    "https://github.com/user-attachments/assets/015eb0e1-7118-4135-af80-778a768e15bd",
+    "https://github.com/user-attachments/assets/e193a045-0271-44be-b09d-075def7f7f43",
+    "https://github.com/user-attachments/assets/0bb4b68c-9653-4918-9b4c-81da1b3a328f",
+    "https://github.com/user-attachments/assets/e5d722c7-9ad0-4fed-bad8-9ddcafb2ac30",
+    "https://github.com/user-attachments/assets/8a7e810e-a428-4310-9dd0-0c52aac363f5",
+  ],
+  [ // 第 26 组
+    "https://github.com/user-attachments/assets/9544ea36-5560-4b12-9659-ff4802e8636a",
+    "https://github.com/user-attachments/assets/6408c0f7-831e-4d62-8fca-96708c49a62b",
+    "https://github.com/user-attachments/assets/0f32ef05-ef6a-4f32-8932-636de63bb730",
+    "https://github.com/user-attachments/assets/e3696616-1859-4842-ada2-6b430dfbef7c",
+    "https://github.com/user-attachments/assets/87ec558d-8953-444a-9152-bebedd38a026",
+    "https://github.com/user-attachments/assets/51534dd9-2e1f-492e-abc5-94b972e5899f",
+    "https://github.com/user-attachments/assets/105727a7-9fc8-4e57-9731-1d07d6b042db",
+    "https://github.com/user-attachments/assets/897793a3-bbb1-4104-8359-f7f4825c12b7",
+    "https://github.com/user-attachments/assets/593eb509-153c-4a12-bcac-6adb5de2fbef",
+    "https://github.com/user-attachments/assets/39b9391b-d6d7-4b41-97a1-82d78fcb5ce7",
+    "https://github.com/user-attachments/assets/4ccd7258-c9ff-4582-98e2-bbe665293736",
+    "https://github.com/user-attachments/assets/709f9407-f8ae-4598-b4a3-0f53189b1ef3",
+    "https://github.com/user-attachments/assets/69a41bea-d65c-4434-a003-1ea81c3a96e5",
+    "https://github.com/user-attachments/assets/4cf6dab1-b517-4668-a0a8-df95ef46d085",
+    "https://github.com/user-attachments/assets/0e04f3e3-377d-4099-93c3-c27353cf39e6",
+    "https://github.com/user-attachments/assets/b759005d-4d45-449c-9a98-6d19e83922f7",
+    "https://github.com/user-attachments/assets/dc4e49a2-8348-4958-bdcb-b46d7795c87f",
+    "https://github.com/user-attachments/assets/3e01987f-e5a5-4c56-bd37-7804cf9eb791",
+    "https://github.com/user-attachments/assets/937e33bb-57cd-4fc1-a8d1-d74cec489f06",
+    "https://github.com/user-attachments/assets/b87ed36e-8ef4-4dd6-8758-bee5e12a505c",
+  ],
+  [ // 第 27 组
+    "https://github.com/user-attachments/assets/3af1cbb4-6c5f-4e75-9b43-86c2dd27079b",
+    "https://github.com/user-attachments/assets/68f0fb99-bac5-4424-88f2-0055e6fe05f5",
+    "https://github.com/user-attachments/assets/4ee31843-9120-4995-955a-23eb5d8642f4",
+    "https://github.com/user-attachments/assets/3bf56b39-673e-46cf-832a-da0efd2185ba",
+    "https://github.com/user-attachments/assets/ff88cb80-d0f8-4db2-b46d-7c5180229db8",
+    "https://github.com/user-attachments/assets/283db16a-bc26-465c-bdee-aa8ce1337f63",
+    "https://github.com/user-attachments/assets/2a6af4f4-bd06-4d13-9690-188c3d928d84",
+    "https://github.com/user-attachments/assets/1ea3ddad-9d91-43fe-86ec-7f0a5a410437",
+    "https://github.com/user-attachments/assets/05776c40-6491-4fd5-a9a3-f8807cd22f9a",
+    "https://github.com/user-attachments/assets/a2569850-7d0a-4a04-83fb-5817b5fed005",
+    "https://github.com/user-attachments/assets/cd79cfc4-9339-454c-a593-1427f92640a7",
+    "https://github.com/user-attachments/assets/c0961ef3-6341-4572-84ba-75cc8ee2f4d1",
+    "https://github.com/user-attachments/assets/be9f8da1-27ac-4745-882f-30d661ada4b8",
+    "https://github.com/user-attachments/assets/8cd89502-a952-4b60-8943-c374daf959fa",
+    "https://github.com/user-attachments/assets/5cc683f1-ce40-424d-9658-0beebd275b3e",
+    "https://github.com/user-attachments/assets/ce69f94a-7d29-47cf-bb2b-6568ce4a1a4e",
+    "https://github.com/user-attachments/assets/07969a85-5f86-4918-9cd9-fdba50ac66e2",
+    "https://github.com/user-attachments/assets/ac00dc5e-0d9e-4f2c-8fbe-f61462b2bc2d",
+    "https://github.com/user-attachments/assets/c96eb8cf-8ef4-4a1d-800f-f5fde4873acd",
+    "https://github.com/user-attachments/assets/14d0a927-0500-4c0c-bdc8-760da0e5935a",
+  ],
+  [ // 第 28 组
+    "https://github.com/user-attachments/assets/6f675f21-816b-4d4b-baba-6ac11695084f",
+    "https://github.com/user-attachments/assets/a296160d-4815-4270-88fa-25ef14b2c65f",
+  ],
+];
+
+
+    let currentGroup = 0;
+    let images = [];
+    let index = 0;
+    let timer = null;
+    let autoPlaying = true;
+
+    const slidesEl = document.getElementById('slides');
+    const infoEl = document.getElementById('info');
+    const selectorEl = document.getElementById('groupSelector');
+
+    // 生成分组按钮（底部数字分页）
+    function initSelector() {
+      allGroups.forEach((g, i) => {
+        const btn = document.createElement('button');
+        btn.className = 'group-btn';
+        btn.textContent = i + 1;
+        btn.title = `第 ${i+1} 组（${g.length} 张）`;
+        btn.onclick = () => loadGroup(i);
+        selectorEl.appendChild(btn);
+      });
+    }
+
+    function loadGroup(groupIndex) {
+      currentGroup = groupIndex;
+      images = allGroups[groupIndex];
+      index = 0;
+
+      // 更新按钮高亮
+      document.querySelectorAll('.group-btn').forEach((btn, i) => {
+        btn.classList.toggle('active', i === groupIndex);
+      });
+
+      // 重建幻灯片
+      slidesEl.innerHTML = '';
+      images.forEach(src => {
+        const div = document.createElement('div');
+        div.className = 'slide';
+        div.innerHTML = `<img src="${src}" loading="lazy" alt="">`;
+        slidesEl.appendChild(div);
+      });
+
+      update();
+      resetTimer();
+    }
+
+    function update() {
+      slidesEl.style.transform = `translateX(-${index * 100}%)`;
+      infoEl.textContent = `第 ${currentGroup + 1} 组 · ${index + 1} / ${images.length}`;
+    }
+
+    function change(dir) {
+      if (images.length === 0) return;
+      index = (index + dir + images.length) % images.length;
+      update();
+      if (autoPlaying) resetTimer();
+    }
+
+    function resetTimer() {
+      clearInterval(timer);
+      if (autoPlaying) {
+        timer = setInterval(() => change(1), 5000);
+      }
+    }
+
+    function toggleAuto() {
+      autoPlaying = !autoPlaying;
+      if (autoPlaying) {
+        resetTimer();
+      } else {
+        clearInterval(timer);
+      }
+    }
+
+    // 键盘支持
+    document.addEventListener('keydown', e => {
+      if (e.key === 'ArrowRight') change(1);
+      if (e.key === 'ArrowLeft') change(-1);
+    });
+
+    // 初始化
+    initSelector();
+    loadGroup(0); // 默认加载第一组
+  </script>
+</body>
+</html>
