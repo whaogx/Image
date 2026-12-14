@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>安然Anran 图片轮播</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #0f0f0f;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      font-family: system-ui, sans-serif;
+    }
+    .carousel {
+      position: relative;
+      width: 92%;
+      max-width: 960px;
+      aspect-ratio: 3/4;
+      max-height: 90vh;
+      overflow: hidden;
+      border-radius: 12px;
+      box-shadow: 0 25px 50px rgba(0,0,0,0.6);
+    }
+    .slides {
+      display: flex;
+      height: 100%;
+      transition: transform 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .slide {
+      min-width: 100%;
+      height: 100%;
+      background: #111;
+    }
+    .slide img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+    .btn {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      background: rgba(0,0,0,0.45);
+      color: #fff;
+      border: none;
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      font-size: 22px;
+      cursor: pointer;
+      z-index: 10;
+      transition: 0.25s;
+    }
+    .btn:hover { background: rgba(0,0,0,0.75); }
+    .prev { left: 12px; }
+    .next { right: 12px; }
+    .info {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      color: rgba(255,255,255,0.85);
+      font-size: 14px;
+      background: rgba(0,0,0,0.4);
+      padding: 4px 12px;
+      border-radius: 20px;
+      z-index: 10;
+    }
+  </style>
+</head>
+<body>
+  <div class="carousel">
+    <div class="slides" id="slides"></div>
+    <button class="btn prev" onclick="change(-1)">❮</button>
+    <button class="btn next" onclick="change(1)">❯</button>
+    <div class="info" id="info">1 / ?</div>
+  </div>
+
+  <script>
+    // 这里放了你仓库里真实的图片（前几十张作为演示）
+    const images = [
+      "https://github.com/user-attachments/assets/190f046e-227b-4f8b-8248-9de7a2a6bc7d",
+      "https://github.com/user-attachments/assets/7fbf534d-2d73-41b7-8d44-85619087ab8b",
+      "https://github.com/user-attachments/assets/4a25dd64-f1e0-4160-97f7-4db39801ea03",
+      "https://github.com/user-attachments/assets/5c43cc7d-5c6c-47f1-811d-69f307d49d81",
+      "https://github.com/user-attachments/assets/4e2a8ec6-e85a-4ff4-82c8-a952f70b1c54",
+      "https://github.com/user-attachments/assets/bb894c68-27ce-44b6-b6df-c56219b15e52",
+      "https://github.com/user-attachments/assets/fcd66d0f-cc0d-41fc-8f39-9239f109615d",
+      "https://github.com/user-attachments/assets/c92c2586-4071-4863-aec1-fa4adaa28eb0",
+      "https://github.com/user-attachments/assets/fc5dedfc-d284-4455-9746-eeefbc7353fc",
+      "https://github.com/user-attachments/assets/de606457-46dc-4fb3-ae7c-94ccef7000de",
+      "https://github.com/user-attachments/assets/8a31d835-5a22-471e-9c84-89c52d913fa4",
+      "https://github.com/user-attachments/assets/0f3a13a0-3e6f-4128-b79a-5cded8bf13f0",
+      "https://github.com/user-attachments/assets/4e3aecb4-3b03-4192-91e9-c7f53e3ffa13",
+      "https://github.com/user-attachments/assets/0c02226c-a782-41b9-b0c4-ef83f020dcd2",
+      "https://github.com/user-attachments/assets/66a48a24-343b-4090-a29b-3f406356656d",
+      "https://github.com/user-attachments/assets/0d1f9e7b-a057-4b00-974f-05215a1dbb08",
+      "https://github.com/user-attachments/assets/0697106b-0022-4360-b49a-e8dfc1252ced",
+      "https://github.com/user-attachments/assets/6b565353-ae0b-4292-947c-bbd2c20e2a9d",
+      "https://github.com/user-attachments/assets/ae660a4d-a25b-4e65-933e-e3386f58002f",
+      "https://github.com/user-attachments/assets/d439b506-3763-4fa6-9bc9-a34c69863787"
+    ];
+
+    const slides = document.getElementById('slides');
+    const info = document.getElementById('info');
+    let index = 0;
+    let timer;
+
+    images.forEach(src => {
+      const div = document.createElement('div');
+      div.className = 'slide';
+      div.innerHTML = `<img src="${src}" loading="lazy" alt="">`;
+      slides.appendChild(div);
+    });
+
+    function update() {
+      slides.style.transform = `translateX(-${index * 100}%)`;
+      info.textContent = `${index + 1} / ${images.length}`;
+    }
+
+    function change(dir) {
+      index = (index + dir + images.length) % images.length;
+      update();
+      resetTimer();
+    }
+
+    function resetTimer() {
+      clearInterval(timer);
+      timer = setInterval(() => change(1), 3500);
+    }
+
+    // 键盘左右键支持
+    document.addEventListener('keydown', e => {
+      if (e.key === 'ArrowRight') change(1);
+      if (e.key === 'ArrowLeft') change(-1);
+    });
+
+    update();
+    resetTimer();
+  </script>
+</body>
+</html>
